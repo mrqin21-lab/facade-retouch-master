@@ -1,0 +1,10 @@
+{
+  "export_dir": "",
+  "export_format": "png",
+  "auto_4k": true,
+  "default_upscale_mode": "4k_fidelity",
+  "default_clarity": 0.35,
+  "default_sharpen": 0.3,
+  "upscayl_bin": "",
+  "upscayl_models_dir": ""
+}

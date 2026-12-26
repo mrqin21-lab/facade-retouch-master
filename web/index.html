@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>外墙精修大师</title>
+  <link rel="icon" href="/static/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- 顶部极简专业操作栏（3 步流） -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-logo" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="2" y="2" width="32" height="32" rx="8" fill="#1b222e" stroke="#d8ab56" stroke-width="1.6"/>
+        <path d="M7.5 15.2L18 8.3L28.5 15.2" stroke="#e5b963" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="8.5" y="16.2" width="19" height="1.8" rx="0.9" fill="#e5b963"/>
+        <rect x="10.2" y="19.2" width="15.6" height="2.6" rx="0.8" fill="#f0eadc"/>
+        <rect x="10.2" y="23" width="2.2" height="5.8" rx="0.7" fill="#f0eadc"/>
+        <rect x="23.6" y="23" width="2.2" height="5.8" rx="0.7" fill="#f0eadc"/>
+        <rect x="15.2" y="23.4" width="5.6" height="5.4" rx="1.4" stroke="#e5b963" stroke-width="1.3"/>
+        <rect x="8" y="29" width="20" height="1.7" rx="0.8" fill="#e5b963"/>
+        <path d="M27.3 5.8L28.1 8.1L30.4 8.9L28.1 9.7L27.3 12L26.5 9.7L24.2 8.9L26.5 8.1Z" fill="#ffe18d"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-title">外墙精修大师</span>
+        <span class="brand-sub">极简 3 步 · 4K 零重影救细节</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <button id="btnUploadKjl" class="top-file-btn" title="导入酷家乐原生 4K 白底底图">
+        <span class="dot dot-kjl"></span>
+        <span>① 酷家乐原图</span>
+        <span id="badgeKjl" class="res-badge hidden"></span>
+      </button>
+      <input id="inputKjl" type="file" accept="image/*" hidden />
+
+      <button id="btnUploadDoubao" class="top-file-btn" title="导入豆包渲染效果图">
+        <span class="dot dot-db"></span>
+        <span>② 豆包渲染图</span>
+        <span id="badgeDoubao" class="res-badge hidden"></span>
+      </button>
+      <input id="inputDoubao" type="file" accept="image/*" hidden />
+
+      <div id="globalAlignChip" class="align-chip hidden" title="酷家乐原图与豆包图的全局自动对齐状态">
+        <span class="chip-dot"></span>
+        <span id="globalAlignText">等待双图</span>
+      </div>
+
+      <button id="btnSwap" class="top-mini-btn hidden" title="万一自动识别反了，点一下互换酷家乐原图与豆包图">⇄ 互换</button>
+      <button id="btnReset" class="top-mini-btn hidden" title="清空当前画面，开始处理下一张">新单</button>
+    </div>
+
+    <div class="topbar-right">
+      <label class="auto-4k-toggle" title="导入豆包 2K 图时自动一键提升到默认 4K 档位">
+        <input id="chkAuto4k" type="checkbox" checked />
+        <span>自动 4K</span>
+      </label>
+
+      <div class="export-group">
+        <button id="btnCopyWechat" class="copy-btn" disabled title="直接复制到剪贴板，切去微信 Ctrl+V 就能发 (Ctrl+C)">
+          <span>复制发微信</span>
+        </button>
+        <button id="btnQuickSave" class="export-btn" disabled title="一键保存到已记住的文件夹，自动用客户名命名 (Ctrl+S)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 3v10m0 0l-3.5-3.5M10 13l3.5-3.5"/>
+            <path d="M4 14.5v1.5a1 1 0 001 1h10a1 1 0 001-1v-1.5"/>
+          </svg>
+          <span>保存</span>
+        </button>
+        <button id="btnOpenSettings" class="settings-icon-btn" title="修改保存位置与输出格式（自动记住）">⚙</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主工作区 -->
+  <div class="workspace">
+    <!-- 左侧工具栏 -->
+    <aside class="toolbar" aria-label="选区与视图工具">
+      <button class="tool-btn active" data-tool="hand" title="抓手拖动画面 (V / 也可随时按住右键或空格拖动)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 11V6a2 2 0 00-4 0v4m0-4a2 2 0 00-4 0v4m0-3a2 2 0 00-4 0v7a6 6 0 0012 0v-4a2 2 0 00-4 0"/>
+        </svg>
+        <span>浏览</span>
+      </button>
+
+      <div class="tool-sep"></div>
+
+      <button class="tool-btn" data-tool="rect" title="矩形框选浮雕/窗户/文字 (R，松手自动修复)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2">
+          <rect x="4" y="5" width="16" height="14" rx="1.5"/>
+        </svg>
+        <span>矩形框</span>
+      </button>
+
+      <button class="tool-btn" data-tool="polygon" title="多边形拉直线框斜墙/院墙/屋檐 (P，双击或回车闭合)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+          <polygon points="5,7 19,5 17,18 6,17"/>
+          <circle cx="5" cy="7" r="1.5" fill="currentColor"/>
+          <circle cx="19" cy="5" r="1.5" fill="currentColor"/>
+          <circle cx="17" cy="18" r="1.5" fill="currentColor"/>
+          <circle cx="6" cy="17" r="1.5" fill="currentColor"/>
+        </svg>
+        <span>多边形</span>
+      </button>
+
+      <button class="tool-btn" data-tool="brush" title="自由画笔涂抹要修复的细节 (B)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18.4 3.6a2.1 2.1 0 013 3L11 17l-4 1 1-4 10.4-10.4z"/>
+          <path d="M6 19c-1.5 0-2.5.8-2.5 1.8"/>
+        </svg>
+        <span>画笔</span>
+      </button>
+
+      <div class="tool-sep"></div>
+
+      <button id="btnPeekRaw" class="tool-btn" title="按住瞬间查看豆包原图，松手恢复成品（快捷键：按住 \\）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="2"/>
+          <path d="M7 15l3.5-4 3 3 2.5-2.5L19 15" stroke-linejoin="round"/>
+        </svg>
+        <span>原图\</span>
+      </button>
+
+      <button id="btnPeekKjl" class="tool-btn" title="按住查看半透明酷家乐原图，方便对照框选（快捷键：按住 Q）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>透视Q</span>
+      </button>
+
+      <button id="btnFit" class="tool-btn" title="适应窗口大小 (0)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>
+        </svg>
+        <span>适应</span>
+      </button>
+
+      <button id="btn100" class="tool-btn" title="100% 原始像素查看 (1)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="6.5"/>
+          <line x1="16" y1="16" x2="20" y2="20"/>
+          <text x="8" y="13.5" font-size="6.5" fill="currentColor" stroke="none" font-weight="bold">1:1</text>
+        </svg>
+        <span>1:1</span>
+      </button>
+
+      <div class="tool-spacer"></div>
+
+      <button id="btnUndo" class="tool-btn" title="撤销 (Ctrl+Z)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 14L4 9l5-5"/>
+          <path d="M4 9h10a6 6 0 010 12h-3"/>
+        </svg>
+        <span>撤销</span>
+      </button>
+
+      <button id="btnRedo" class="tool-btn" title="重做 (Ctrl+Y)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 14l5-5-5-5"/>
+          <path d="M20 9H10a6 6 0 000 12h3"/>
+        </svg>
+        <span>重做</span>
+      </button>
+    </aside>
+
+    <!-- 中央画布区域 -->
+    <main class="canvas-stage" id="canvasStage">
+      <!-- 空状态双拖放引导 -->
+      <div id="emptyState" class="empty-state">
+        <div class="empty-hero">
+          <h1>拖入两张图，自动 4K · 拉框即修 · 一键保存</h1>
+          <p>豆包出好景色与内景，酷家乐还原毫厘不差的浮雕、福字、窗框与金线</p>
+        </div>
+        <div class="drop-pair">
+          <div id="dropKjl" class="drop-card">
+            <div class="drop-icon drop-icon-kjl">
+              <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="6" y="10" width="28" height="20" rx="3"/>
+                <path d="M12 24l6-6 4 4 4-3 6 5" stroke-linejoin="round"/>
+                <circle cx="26" cy="16" r="2"/>
+              </svg>
+            </div>
+            <div class="drop-title">① 酷家乐原图</div>
+            <div class="drop-desc">拖拽 4K 白底底图到此处，或点击选择</div>
+            <div id="dropKjlMeta" class="drop-meta"></div>
+          </div>
+
+          <div class="drop-plus">+</div>
+
+          <div id="dropDoubao" class="drop-card">
+            <div class="drop-icon drop-icon-db">
+              <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="6" y="10" width="28" height="20" rx="3"/>
+                <path d="M13 24c2-4 5-4 7 0s5 4 7-2" stroke-linecap="round"/>
+                <path d="M29 6l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="currentColor" stroke="none"/>
+              </svg>
+            </div>
+            <div class="drop-title">② 豆包渲染图</div>
+            <div class="drop-desc">拖拽豆包效果图（自动升 4K），或点击选择</div>
+            <div id="dropDoubaoMeta" class="drop-meta"></div>
+          </div>
+        </div>
+        <div class="empty-tips">
+          <span>双图齐了自动切「矩形框」，右键可拖动画布</span>
+          <span>·</span>
+          <span>全本地显卡运算，不上传云端</span>
+          <span>·</span>
+          <span id="gpuTip">正在检测超分引擎...</span>
+        </div>
+      </div>
+
+      <!-- 主交互画布 -->
+      <canvas id="mainCanvas" class="hidden"></canvas>
+
+      <!-- 画笔粗细悬浮条 -->
+      <div id="brushBar" class="brush-bar hidden">
+        <span>画笔粗细</span>
+        <input id="brushSize" type="range" min="6" max="120" value="28" />
+        <span id="brushSizeVal">28 px</span>
+        <button id="btnBrushApply" class="mini-primary-btn">确认涂抹并修复</button>
+        <button id="btnBrushClear" class="mini-ghost-btn">清空</button>
+      </div>
+
+      <!-- 多边形提示条 -->
+      <div id="polyBar" class="brush-bar hidden">
+        <span>单击落点拉直线，双击或按回车闭合选区</span>
+        <button id="btnPolyFinish" class="mini-primary-btn">立即闭合修复</button>
+        <button id="btnPolyCancel" class="mini-ghost-btn">取消</button>
+      </div>
+
+      <!-- 半透明手动对齐悬浮条（PS式所见即所得） -->
+      <div id="manualAlignBar" class="brush-bar hidden">
+        <span>拖中间移位置 · 拖四边拉宽拉高</span>
+        <span class="ma-sep">|</span>
+        <span>透明度</span>
+        <input id="manualAlignAlpha" type="range" min="20" max="85" value="55" style="width:82px" />
+        <button id="btnManualAlignApply" class="mini-primary-btn">✓ 确认并融合</button>
+        <button id="btnManualAlignReset" class="mini-ghost-btn">归零</button>
+        <button id="btnManualAlignCancel" class="mini-ghost-btn">取消</button>
+      </div>
+
+      <!-- 保存完成悬浮提示条 -->
+      <div id="saveBanner" class="save-banner hidden">
+        <span class="sb-ok">✓ 已保存</span>
+        <span id="saveBannerText" class="sb-path"></span>
+        <button id="btnBannerOpen" class="mini-primary-btn">打开文件夹</button>
+        <button id="btnBannerClose" class="icon-close small">×</button>
+      </div>
+
+      <!-- 底部状态栏 -->
+      <div class="status-bar">
+        <span id="statusHint">拉框即修 · 右键/空格拖动 · 滚轮缩放 · Ctrl+S 一键保存 · 方向键微移</span>
+        <div class="status-right">
+          <span id="saveDirMini" class="save-dir-mini" title="点击修改保存位置"></span>
+          <span class="status-sep">|</span>
+          <span id="canvasResText">—</span>
+          <span class="status-sep">|</span>
+          <span id="zoomText">100%</span>
+        </div>
+      </div>
+
+      <!-- 全局加载遮罩 -->
+      <div id="busyOverlay" class="busy-overlay hidden">
+        <div class="busy-box">
+          <div class="spinner"></div>
+          <div id="busyText" class="busy-text">正在处理...</div>
+          <div id="busySub" class="busy-sub">本地显卡全速运行中，请稍候</div>
+        </div>
+      </div>
+
+      <!-- 轻提示 Toast -->
+      <div id="toast" class="toast hidden"></div>
+    </main>
+
+    <!-- 右侧专业精修面板 -->
+    <aside class="inspector">
+      <!-- 卡片 1：整图画质提升 -->
+      <section class="panel-card">
+        <div class="card-head">
+          <h2>整图画质提升</h2>
+          <div class="head-actions">
+            <button id="btnSaveDefaultEnhance" class="text-btn" title="把当前画质档位、清晰度和微锐化记住为以后每次的默认参数">设为默认</button>
+            <span id="engineTag" class="mini-tag">显卡加速</span>
+          </div>
+        </div>
+        <div class="mode-grid three-cols">
+          <button class="seg-btn active" data-upscale="none">原尺寸</button>
+          <button class="seg-btn" data-upscale="4k_fidelity">
+            <span>4K 高保真</span>
+            <em>推荐</em>
+          </button>
+          <button class="seg-btn" data-upscale="4k_sharp">4K 极锐版</button>
+        </div>
+        <p id="upscaleInfo" class="card-note">默认已开启通透清晰度与微锐化，消除豆包 2K 发闷感。</p>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>建筑通透清晰度</span>
+            <span id="valClarity">35</span>
+          </div>
+          <input id="sliderClarity" type="range" min="0" max="100" value="35" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>细节微锐化</span>
+            <span id="valSharpen">30</span>
+          </div>
+          <input id="sliderSharpen" type="range" min="0" max="100" value="30" />
+        </div>
+      </section>
+
+      <!-- 卡片 2：局部无损救细节（修复区列表） -->
+      <section class="panel-card layers-card">
+        <div class="card-head">
+          <h2>局部修复区</h2>
+          <span id="layerCount" class="mini-tag">0 处</span>
+        </div>
+        <div id="layerList" class="layer-list">
+          <div class="layer-empty">
+            直接在图上<b>拉框</b>即可无损修复浮雕/福字/金线<br/>
+            （右键或按住空格可拖动画面）
+          </div>
+        </div>
+      </section>
+
+      <!-- 卡片 3：当前选中区域精调 -->
+      <section id="layerEditor" class="panel-card editor-card hidden">
+        <div class="card-head">
+          <h2 id="editorTitle">当前区域精调</h2>
+          <button id="btnRealign" class="text-btn" title="重新自动对齐此区域">重新对齐</button>
+        </div>
+
+        <div class="mode-grid two-cols">
+          <button class="seg-btn active" data-align-mode="ortho" title="锁定所有竖向线条 0° 垂直，专治门头/柱子/回字纹拉歪成梯形">正立面拉直</button>
+          <button class="seg-btn" data-align-mode="perspective" title="供 45° 斜拍侧面墙体自由透视贴合">斜墙透视</button>
+        </div>
+
+        <button id="btnToggleManualAlign" class="corner-toggle-btn" title="让酷家乐原图半透明浮在豆包图上，鼠标直接拖着对严实、拖四边拉宽拉高">
+          <span>✋ 半透明手动对齐</span>
+        </button>
+
+        <div class="mode-grid two-cols">
+          <button class="seg-btn active" data-blend-mode="relight" title="100% 吃豆包暖光色温且干净零重影，专修白浮雕/回字纹/福字">融光影</button>
+          <button class="seg-btn" data-blend-mode="keep_color" title="救回被豆包吞掉的金线、木柱等原图颜色">保原色</button>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>立体清晰度</span>
+            <span id="valDetailGain">1.05</span>
+          </div>
+          <input id="sliderDetailGain" type="range" min="0.50" max="1.80" step="0.02" value="1.05" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>真石漆颗粒</span>
+            <span id="valGrain">25%</span>
+          </div>
+          <input id="sliderGrain" type="range" min="0" max="100" value="25" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>边缘羽化</span>
+            <span id="valFeather">10 px</span>
+          </div>
+          <input id="sliderFeather" type="range" min="0" max="48" value="10" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>混合强度</span>
+            <span id="valOpacity">100%</span>
+          </div>
+          <input id="sliderOpacity" type="range" min="0" max="100" value="100" />
+        </div>
+
+        <div id="colorKeepRow" class="slider-row hidden">
+          <div class="slider-label">
+            <span>原色保留度</span>
+            <span id="valColorKeep">85%</span>
+          </div>
+          <input id="sliderColorKeep" type="range" min="0" max="100" value="85" />
+        </div>
+
+        <!-- 位置 + 角度微调兜底 -->
+        <div class="nudge-box">
+          <div class="nudge-head">
+            <span>位置 / 角度微调</span>
+            <span id="nudgeReadout">X:0 Y:0 0.0°</span>
+          </div>
+          <div class="nudge-controls">
+            <div class="dpad">
+              <button class="dpad-btn dpad-up" data-dx="0" data-dy="-1" title="上移 1px（方向键↑）">↑</button>
+              <button class="dpad-btn dpad-left" data-dx="-1" data-dy="0" title="左移 1px（方向键←）">←</button>
+              <button id="btnNudgeReset" class="dpad-btn dpad-mid" title="重置位置/缩放/角度">0</button>
+              <button class="dpad-btn dpad-right" data-dx="1" data-dy="0" title="右移 1px（方向键→）">→</button>
+              <button class="dpad-btn dpad-down" data-dx="0" data-dy="1" title="下移 1px（方向键↓）">↓</button>
+            </div>
+            <div class="scale-nudge">
+              <div class="sn-group">
+                <span class="sn-label">旋转</span>
+                <div class="sn-btns">
+                  <button id="btnRotLeft" class="mini-ghost-btn" title="逆时针微转 0.2°（按住 Shift 1°）">↺</button>
+                  <button id="btnRotRight" class="mini-ghost-btn" title="顺时针微转 0.2°（按住 Shift 1°）">↻</button>
+                </div>
+              </div>
+              <div class="sn-group">
+                <span class="sn-label">缩放</span>
+                <div class="sn-btns">
+                  <button id="btnScaleDown" class="mini-ghost-btn">−</button>
+                  <button id="btnScaleUp" class="mini-ghost-btn">+</button>
+                </div>
+              </div>
+              <span class="sn-tip">Shift 步长 ×5</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- 精简保存设置弹窗（仅在点 ⚙ 时打开，修改后永久记住） -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>保存位置与默认设置</h3>
+        <button id="btnCloseSettings" class="icon-close" title="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>默认输出格式（一键保存直接按此导出）</label>
+          <div class="mode-grid two-cols">
+            <button class="seg-btn active" data-fmt="png">PNG 无损超清</button>
+            <button class="seg-btn" data-fmt="jpg">JPG 96%（体积小）</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>保存文件夹（修改后自动永久记住）</label>
+          <div class="dir-picker-row">
+            <input id="inputExportDir" type="text" class="text-input" placeholder="例如：桌面或任意自定义文件夹" />
+            <button id="btnBrowseDir" class="mini-primary-btn">选择文件夹...</button>
+          </div>
+          <div class="quick-dir-btns">
+            <button id="btnDirDesktop" class="mini-ghost-btn">存到桌面</button>
+            <button id="btnDirKjl" class="mini-ghost-btn hidden">存到酷家乐效果图</button>
+            <button id="btnDirDefault" class="mini-ghost-btn">恢复默认</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnCancelSettings" class="mini-ghost-btn">取消</button>
+        <button id="btnSaveSettings" class="export-btn">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全窗口智能双图拖放提示层 -->
+  <div id="globalDropOverlay" class="global-drop-overlay hidden">
+    <div class="gdo-box">
+      <div class="gdo-title">松手导入图片</div>
+      <div class="gdo-sub">同时拖入 2 张图，自动分辨「酷家乐原图」与「豆包渲染图」</div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
