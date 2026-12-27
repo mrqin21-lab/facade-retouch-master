@@ -352,7 +352,11 @@ class WindowIconInjector:
         return bool(self.hicon_big or self.hicon_small)
 
     def apply(self, hwnd: int) -> bool:
-        """强制向目标窗口注入 ICON_BIG、ICON_SMALL、ICON_SMALL2。"""
+        """
+        强制向目标窗口注入 ICON_BIG（任务栏/Alt+Tab）与 ICON_SMALL（标题栏）。
+        注意：Win32 WM_SETICON 仅接受 ICON_SMALL(0) 与 ICON_BIG(1)；
+        ICON_SMALL2(2) 仅用于 WM_GETICON 读取，若误传给 WM_SETICON 会把 ICON_BIG 覆盖为小图标。
+        """
         if not IS_WINDOWS or not is_valid_hwnd(hwnd) or not self.ready:
             return False
         hw = wintypes.HWND(hwnd)
@@ -360,7 +364,6 @@ class WindowIconInjector:
             user32.SendMessageW(hw, WM_SETICON, ICON_BIG, self.hicon_big)
         if self.hicon_small:
             user32.SendMessageW(hw, WM_SETICON, ICON_SMALL, self.hicon_small)
-            user32.SendMessageW(hw, WM_SETICON, ICON_SMALL2, self.hicon_small)
         return True
 
     def ensure_applied(self, hwnd: int) -> bool:
