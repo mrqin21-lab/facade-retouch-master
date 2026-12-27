@@ -2083,9 +2083,53 @@
     });
     window.addEventListener("focus", ping);
 
+    // 非 Windows 平台（如 macOS）由前端上报窗口尺寸位置，供下次启动恢复
+    const isWinPlatform = /Win/i.test(navigator.platform || navigator.userAgent || "");
+    const buildWindowStatePayload = () => {
+      const availW = Number(screen.availWidth || 1920);
+      const availH = Number(screen.availHeight || 1080);
+      const ow = Math.round(Number(window.outerWidth || 0));
+      const oh = Math.round(Number(window.outerHeight || 0));
+      const sx = Math.round(Number(window.screenX ?? window.screenLeft ?? 0));
+      const sy = Math.round(Number(window.screenY ?? window.screenTop ?? 0));
+      const maximized = ow >= availW - 12 && oh >= availH - 12;
+      return {
+        maximized,
+        x: sx,
+        y: sy,
+        width: ow,
+        height: oh,
+      };
+    };
+    let winStateTimer = null;
+    const reportWindowState = (useBeacon = false) => {
+      if (isWinPlatform) return;
+      const payload = buildWindowStatePayload();
+      if (payload.width < 640 || payload.height < 480) return;
+      const body = JSON.stringify(payload);
+      if (useBeacon && navigator.sendBeacon) {
+        try {
+          navigator.sendBeacon("/api/window_state", new Blob([body], { type: "application/json" }));
+          return;
+        } catch (_) {}
+      }
+      fetch("/api/window_state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      }).catch(() => {});
+    };
+    if (!isWinPlatform) {
+      window.addEventListener("resize", () => {
+        clearTimeout(winStateTimer);
+        winStateTimer = setTimeout(() => reportWindowState(false), 600);
+      });
+    }
+
     // 窗口真正关闭时通知后端优雅退出
     const sendBye = () => {
       try {
+        if (!isWinPlatform) reportWindowState(true);
         if (navigator.sendBeacon) {
           navigator.sendBeacon("/api/bye", "");
         }

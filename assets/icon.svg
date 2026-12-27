@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Linear / Raycast 级深炭黑到暗钢蓝底板 -->
+    <linearGradient id="bgDark" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#222A36"/>
+      <stop offset="50%" stop-color="#121720"/>
+      <stop offset="100%" stop-color="#090C10"/>
+    </linearGradient>
+    <radialGradient id="darkTop" cx="50%" cy="6%" r="58%">
+      <stop offset="0%" stop-color="#CBD5E1" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#090C10" stop-opacity="0"/>
+    </radialGradient>
+    <!-- 减薄外圈描边：顶部微亮钛银、底部渐隐，浅白底绝不显厚灰框 -->
+    <linearGradient id="rimTi" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F1F5F9" stop-opacity="0.58"/>
+      <stop offset="45%" stop-color="#94A3B8" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#94A3B8" stop-opacity="0.02"/>
+    </linearGradient>
+    <!-- 左侧受光面：刀锋纯白 -->
+    <linearGradient id="facetLight" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <!-- 右侧亮钛银面（整体提亮 2 档！在 36x36 下绝不沉进黑底） -->
+    <linearGradient id="facetTiRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="55%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#7C8EA6"/>
+    </linearGradient>
+    <!-- 右上斜切高光棱面：近白冰银 -->
+    <linearGradient id="facetSpec" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <!-- 内柱右侧中亮银面 -->
+    <linearGradient id="facetCoreR" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 饱满圆角超椭圆底座（94%） -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bgDark)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#darkTop)"/>
+  <rect x="18" y="18" width="476" height="476" rx="110" fill="none" stroke="url(#rimTi)" stroke-width="3.5"/>
+
+  <!-- 刀锋钛银（精修平衡版：明暗均衡 + 宽阔 24px 负空间刀缝，36x36 下左右对称锐利） -->
+  <!-- 左侧主受光立面（纯白） -->
+  <path d="M248 82
+           L96 232
+           L96 410
+           L198 410
+           L198 264
+           L248 214 Z"
+        fill="url(#facetLight)"/>
+
+  <!-- 右侧主折面（提亮至清晰钛银灰，绝不融进黑底） -->
+  <path d="M264 82
+           L416 232
+           L416 410
+           L314 410
+           L314 264
+           L264 214 Z"
+        fill="url(#facetTiRight)"/>
+
+  <!-- 右上斜切高光棱面（点亮右上肩部，平衡左右视觉重量） -->
+  <path d="M264 82
+           L416 232
+           L336 232
+           L264 160 Z"
+        fill="url(#facetSpec)"/>
+
+  <!-- 中央悬浮精修立柱（与左右立面保留宽阔 24px 纯黑刀缝，36px 下清清楚楚） -->
+  <!-- 左半纯白 -->
+  <path d="M256 266
+           L256 410
+           L222 410
+           L222 300 Z"
+        fill="#FFFFFF"/>
+  <!-- 右半亮银 -->
+  <path d="M256 266
+           L290 300
+           L290 410
+           L256 410 Z"
+        fill="url(#facetCoreR)"/>
+</svg>

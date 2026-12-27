@@ -51,6 +51,16 @@ from core.aligner import (
 )
 from core.blender import compute_shape_bbox, compose_all_layers
 from core.upscaler import configure_upscaler, enhance_clarity, get_upscaler_status, upscale_to_4k
+from core.win_window import (
+    WindowIconInjector,
+    apply_window_state,
+    clamp_rect_to_visible_monitor,
+    enable_dpi_awareness,
+    find_app_hwnd,
+    is_valid_hwnd,
+    read_window_state,
+    snapshot_chrome_hwnds,
+)
 
 for d in (WORKSPACE_DIR, DEFAULT_EXPORTS_DIR, BROWSER_PROFILE_DIR):
     d.mkdir(parents=True, exist_ok=True)
@@ -65,7 +75,53 @@ DEFAULT_CONFIG = {
     "default_sharpen": 0.30,
     "upscayl_bin": "",
     "upscayl_models_dir": "",
+    "window_state": None,
 }
+
+
+def _sanitize_window_state(raw) -> Optional[dict]:
+    """校验并规范化窗口状态配置（最大化标记、位置尺寸及还原矩形）。"""
+    if not isinstance(raw, dict):
+        return None
+    maximized = bool(raw.get("maximized", False))
+    normal_rect = None
+    raw_nr = raw.get("normal_rect")
+    if isinstance(raw_nr, (list, tuple)) and len(raw_nr) == 4:
+        try:
+            l, t, r, b = [int(v) for v in raw_nr]
+            if r - l >= 640 and b - t >= 480:
+                normal_rect = [l, t, r, b]
+        except (TypeError, ValueError):
+            normal_rect = None
+
+    try:
+        w = int(raw.get("width", 1520))
+        h = int(raw.get("height", 940))
+        x = int(raw.get("x", 80))
+        y = int(raw.get("y", 60))
+    except (TypeError, ValueError):
+        if normal_rect is None:
+            return {"maximized": True, "x": 80, "y": 60, "width": 1520, "height": 940, "normal_rect": None} if maximized else None
+        l, t, r, b = normal_rect
+        x, y, w, h = l, t, r - l, b - t
+
+    if w < 640 or h < 480:
+        if normal_rect is not None:
+            l, t, r, b = normal_rect
+            x, y, w, h = l, t, r - l, b - t
+        elif maximized:
+            w, h = 1520, 940
+        else:
+            return None
+
+    return {
+        "maximized": maximized,
+        "x": x,
+        "y": y,
+        "width": w,
+        "height": h,
+        "normal_rect": normal_rect,
+    }
 
 
 def load_config() -> dict:
@@ -88,6 +144,7 @@ def load_config() -> dict:
     cfg["default_sharpen"] = float(np.clip(float(cfg.get("default_sharpen", 0.30)), 0.0, 1.0))
     cfg["upscayl_bin"] = str(cfg.get("upscayl_bin", "") or "").strip()
     cfg["upscayl_models_dir"] = str(cfg.get("upscayl_models_dir", "") or "").strip()
+    cfg["window_state"] = _sanitize_window_state(cfg.get("window_state"))
     if not str(cfg.get("export_dir", "")).strip():
         cfg["export_dir"] = str(DEFAULT_EXPORTS_DIR)
     configure_upscaler(cfg["upscayl_bin"], cfg["upscayl_models_dir"])
@@ -281,6 +338,9 @@ class SessionState:
         self.browser_connected: bool = False
         self.bye_at: Optional[float] = None
         self.shutdown_event: Optional[asyncio.Event] = None
+        self.app_hwnd: Optional[int] = None
+        self.win_watcher_active: bool = False
+        self.icon_injector: Optional[WindowIconInjector] = None
 
     def bump_version(self) -> int:
         self.version += 1
@@ -480,6 +540,54 @@ async def run_blocking(fn, *args):
 async def handle_index(request: web.Request) -> web.Response:
     html_path = WEB_DIR / "index.html"
     return web.Response(text=html_path.read_text(encoding="utf-8"), content_type="text/html", charset="utf-8")
+
+
+async def handle_favicon(request: web.Request) -> web.Response:
+    """直接返回根目录多尺寸 app.ico，供浏览器与桌面快捷窗口抓取清晰图标。"""
+    ico_path = APP_ROOT / "app.ico"
+    if not ico_path.is_file():
+        return web.Response(status=404, text="favicon not found")
+    return web.Response(
+        body=ico_path.read_bytes(),
+        content_type="image/x-icon",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+def _persist_window_state_if_changed(new_state: Optional[dict]) -> bool:
+    """比较新旧窗口状态，有变化时更新内存并写入 config.json。"""
+    clean = _sanitize_window_state(new_state)
+    if clean is None:
+        return False
+    with STATE.lock:
+        if STATE.config.get("window_state") == clean:
+            return False
+        STATE.config["window_state"] = clean
+        save_config(STATE.config)
+    return True
+
+
+def _capture_native_window_state() -> None:
+    """在 Windows 下即时读取一次当前窗口状态并落盘（用于关闭前防漏记）。"""
+    if not STATE.win_watcher_active or not is_valid_hwnd(STATE.app_hwnd):
+        return
+    with STATE.lock:
+        prev = STATE.config.get("window_state")
+    cur = read_window_state(STATE.app_hwnd, prev_state=prev)
+    if cur is not None:
+        _persist_window_state_if_changed(cur)
+
+
+async def handle_window_state(request: web.Request) -> web.Response:
+    """供非 Windows 平台（如 macOS）前端上报窗口位置尺寸并持久化。"""
+    if STATE.win_watcher_active:
+        return web.json_response({"ok": True, "ignored": "native_watcher_active"})
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"ok": False, "error": "invalid json"}, status=400)
+    saved = _persist_window_state_if_changed(body)
+    return web.json_response({"ok": True, "saved": saved})
 
 
 async def handle_status(request: web.Request) -> web.Response:
@@ -1437,7 +1545,8 @@ async def handle_ping(request: web.Request) -> web.Response:
 
 
 async def handle_bye(request: web.Request) -> web.Response:
-    """前端窗口关闭或刷新时调用，避免后台节流误杀。"""
+    """前端窗口关闭或刷新时调用，顺带即时记录一次窗口状态并避免后台节流误杀。"""
+    _capture_native_window_state()
     STATE.bye_at = time.time()
     return web.json_response({"ok": True})
 
@@ -1476,23 +1585,127 @@ def find_browser_exe() -> Optional[str]:
     return None
 
 
-def launch_app_window(url: str) -> None:
+def launch_app_window(url: str, window_state: Optional[dict] = None) -> Tuple[Optional[str], Optional[int]]:
+    """启动独立应用窗口，返回 (浏览器可执行文件路径, 进程 PID)。"""
     exe = find_browser_exe()
     if not exe:
         import webbrowser
         webbrowser.open(url)
-        return
+        return None, None
     cmd = [
         exe,
         f"--app={url}",
-        "--window-size=1520,940",
         f"--user-data-dir={BROWSER_PROFILE_DIR}",
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-extensions",
     ]
+    ws = _sanitize_window_state(window_state)
+    if ws is None:
+        cmd.append("--window-size=1520,940")
+    elif ws.get("maximized"):
+        cmd.append("--start-maximized")
+    else:
+        cx, cy, cw, ch = clamp_rect_to_visible_monitor(ws["x"], ws["y"], ws["width"], ws["height"])
+        cmd.append(f"--window-position={cx},{cy}")
+        cmd.append(f"--window-size={cw},{ch}")
+
     creationflags = getattr(subprocess, "DETACHED_PROCESS", 0)
-    subprocess.Popen(cmd, creationflags=creationflags)
+    proc = subprocess.Popen(cmd, creationflags=creationflags)
+    return exe, int(proc.pid)
+
+
+async def windows_window_watcher(
+    app: web.Application,
+    port: int,
+    expected_exe: Optional[str] = None,
+    expected_pid: Optional[int] = None,
+    exclude_hwnds: Optional[set[int]] = None,
+) -> None:
+    """
+    Windows 原生窗口守护任务：
+    1. 按四重硬性过滤定位 Edge/Chrome `--app` 窗口句柄，立即校准记忆状态并注入高清 app.ico；
+    2. 启动初期 0.8s / 2.0s / 4.0s 节点强制补刷 WM_SETICON，防止浏览器加载完成覆盖图标；
+    3. 稳定运行期每秒同步一次窗口位置尺寸到 config.json，并守护图标不被重置。
+    """
+    if platform.system() != "Windows":
+        return
+
+    ico_path = APP_ROOT / "app.ico"
+    injector = WindowIconInjector(ico_path)
+    STATE.icon_injector = injector
+    hwnd = None
+
+    try:
+        # 前 20 秒高频查找应用窗口句柄
+        deadline = time.time() + 20.0
+        while time.time() < deadline:
+            hwnd = find_app_hwnd(
+                port,
+                title_keyword="外墙精修大师",
+                expected_exe=expected_exe,
+                expected_pid=expected_pid,
+                exclude_hwnds=exclude_hwnds,
+            )
+            if hwnd:
+                break
+            await asyncio.sleep(0.15)
+
+        if not hwnd:
+            return
+
+        STATE.app_hwnd = hwnd
+        STATE.win_watcher_active = True
+
+        with STATE.lock:
+            saved_state = copy.deepcopy(STATE.config.get("window_state"))
+
+        # 立即恢复已记忆的窗口状态（若无记录则不改动默认尺寸）并注入高清图标
+        if saved_state is not None:
+            apply_window_state(hwnd, saved_state)
+        injector.apply(hwnd)
+
+        # 启动前 4 秒内多次补刷图标（对抗 Edge 异步覆盖 favicon），同时实时记录窗口状态
+        t_found = time.time()
+        reapply_marks = [0.8, 2.0, 4.0]
+        reapply_idx = 0
+        last_state_poll = t_found
+        while reapply_idx < len(reapply_marks):
+            await asyncio.sleep(0.25)
+            if not is_valid_hwnd(hwnd):
+                return
+            now = time.time()
+            if now - t_found >= reapply_marks[reapply_idx]:
+                injector.apply(hwnd)
+                reapply_idx += 1
+            if now - last_state_poll >= 0.5:
+                last_state_poll = now
+                with STATE.lock:
+                    prev = STATE.config.get("window_state")
+                cur = read_window_state(hwnd, prev_state=prev)
+                if cur is not None:
+                    _persist_window_state_if_changed(cur)
+
+        # 稳定运行期间每秒记录窗口变化并守护图标
+        while True:
+            await asyncio.sleep(1.0)
+            if not is_valid_hwnd(hwnd):
+                return
+            with STATE.lock:
+                prev = STATE.config.get("window_state")
+            cur = read_window_state(hwnd, prev_state=prev)
+            if cur is not None:
+                _persist_window_state_if_changed(cur)
+            injector.ensure_applied(hwnd)
+    except asyncio.CancelledError:
+        _capture_native_window_state()
+        raise
+    finally:
+        STATE.win_watcher_active = False
+        STATE.app_hwnd = None
+        if STATE.icon_injector is injector:
+            STATE.icon_injector = None
+        injector.close()
 
 
 def _request_graceful_shutdown() -> None:
@@ -1532,9 +1745,11 @@ async def heartbeat_watcher(app: web.Application, auto_exit: bool) -> None:
 def create_app() -> web.Application:
     app = web.Application(client_max_size=120 * 1024 * 1024)
     app.router.add_get("/", handle_index)
+    app.router.add_get("/favicon.ico", handle_favicon)
     app.router.add_static("/static", str(WEB_DIR), show_index=False)
 
     app.router.add_get("/api/status", handle_status)
+    app.router.add_post("/api/window_state", handle_window_state)
     app.router.add_post("/api/settings", handle_settings)
     app.router.add_post("/api/choose_export_dir", handle_choose_export_dir)
     app.router.add_post("/api/upload", handle_upload)
@@ -1560,6 +1775,7 @@ def create_app() -> web.Application:
 
 
 def main():
+    enable_dpi_awareness()
     parser = argparse.ArgumentParser(description="外墙精修大师本地服务")
     parser.add_argument("--port", type=int, default=0, help="监听端口，0 表示自动选择")
     parser.add_argument("--no-browser", action="store_true", help="不自动打开桌面窗口（用于测试）")
@@ -1573,12 +1789,30 @@ def main():
         app_obj["hb_task"] = asyncio.create_task(heartbeat_watcher(app_obj, auto_exit=not args.no_browser))
         if not args.no_browser:
             await asyncio.sleep(0.35)
-            launch_app_window(url)
+            with STATE.lock:
+                saved_ws = copy.deepcopy(STATE.config.get("window_state"))
+            before_hwnds = snapshot_chrome_hwnds() if platform.system() == "Windows" else set()
+            browser_exe, browser_pid = launch_app_window(url, window_state=saved_ws)
+            if platform.system() == "Windows":
+                app_obj["win_task"] = asyncio.create_task(
+                    windows_window_watcher(
+                        app_obj,
+                        port,
+                        expected_exe=browser_exe,
+                        expected_pid=browser_pid,
+                        exclude_hwnds=before_hwnds,
+                    )
+                )
 
     async def on_cleanup(app_obj):
-        task = app_obj.get("hb_task")
-        if task:
-            task.cancel()
+        _capture_native_window_state()
+        for key in ("win_task", "hb_task"):
+            task = app_obj.get(key)
+            if task:
+                task.cancel()
+        if STATE.icon_injector is not None:
+            STATE.icon_injector.close()
+            STATE.icon_injector = None
         STATE.executor.shutdown(wait=False)
 
     app.on_startup.append(on_startup)
