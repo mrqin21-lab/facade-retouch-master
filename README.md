@@ -1,4 +1,8 @@
-# 外墙精修大师（Facade Retouch Master）
+<p align="center">
+  <img src="web/logo.png" width="88" alt="外墙精修大师" />
+</p>
+
+<h1 align="center">外墙精修大师（Facade Retouch Master）</h1>
 
 一款专为**建筑外墙效果图设计师**打造的本地无损局部精修与 4K 画质增强工具，同时支持 **Windows** 与 **macOS**。
 
